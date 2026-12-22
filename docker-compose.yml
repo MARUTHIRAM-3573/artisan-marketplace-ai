@@ -28,6 +28,7 @@ services:
       - "${AI_SERVICE_PORT:-8000}:8000"
     environment:
       - PYTHONUNBUFFERED=1
+      - WHISPER_MODEL=${WHISPER_MODEL:-base}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 10s
@@ -52,15 +53,15 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-artisanmarket}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      APP_AI_SERVICE_URL: http://ai-service:8000
-      APP_MEDIA_STORAGE_PATH: /app/media
+      FASTAPI_BASE_URL: http://ai-service:8000
+      MEDIA_STORAGE_PATH: /app/media
       # Override JWT_SECRET via .env with a strong random value (e.g., openssl rand -hex 64)
       JWT_SECRET: ${JWT_SECRET:-CHANGE_ME_SET_SECURE_256_BIT_SECRET_IN_ENV}
-      JWT_EXPIRATION_MS: 86400000
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
     volumes:
       - media_data:/app/media
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/media/healthcheck-probe"]
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api/health"]
       interval: 10s
       timeout: 5s
       retries: 5

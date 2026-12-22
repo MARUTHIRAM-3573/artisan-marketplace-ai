@@ -118,7 +118,7 @@ Many skilled rural and traditional artisans struggle to reach wider digital mark
 | `backend/` | Spring Boot API (`:8080`) | Authentication & JWT, role-based access control, bilingual categories, product publishing & lifecycle, buyer marketplace queries, multi-artisan order creation & scoping, dashboard aggregations, FastAPI orchestration, static `/media/**` serving |
 | `ai-service/` | FastAPI AI Service (`:8000`) | Background removal & studio image enhancement (`rembg` + OpenCV/Pillow), Whisper audio transcription & structured bilingual catalog generation, deterministic rule-based fair-price recommendations |
 | `backend/src/main/resources/db/migration/` | Flyway Migrations | Versioned schema migrations: `V1__create_users_table.sql`, `V2__create_categories_table.sql`, `V3__create_products_tables.sql`, `V4__create_orders_tables.sql` |
-| `scripts/` | Utility Scripts | End-to-end verification (`batch7_e2e_verification.ps1`) and idempotent demo data seeding (`seed_demo_data.ps1`, `seed_demo_data.py`) |
+| `scripts/` | Utility & Automation Scripts | Start/stop/logs/health/validation PowerShell scripts (`dev-start.ps1`, `dev-stop.ps1`, `dev-logs.ps1`, `check-health.ps1`, `validate-all.ps1`), end-to-end verification (`batch7_e2e_verification.ps1`), and demo data seeding (`seed_demo_data.ps1`, `seed_demo_data.py`) |
 | `arch/` | Architecture Docs | Backend/AI & frontend design proposals, requirements, completion boards, and finalization report |
 
 ---
@@ -342,6 +342,12 @@ docker compose down
 
 Controllers expose routes under both `/api/...` and non-prefixed aliases (e.g., `/api/auth` and `/auth`). Standard responses use `ApiResponse<T>` (`{ "data": ... }`) and errors use `ApiError`.
 
+#### Health & Readiness (Public)
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| `GET` | `/api/health` (alias `/health`) | Public | Service liveness check (used by Docker healthchecks) |
+| `GET` | `/api/health/db` (alias `/health/db`) | Public | Database connectivity check (`200` when valid, `503` when down) |
+
 #### Auth & Users
 | Method | Endpoint | Description |
 |---|---|---|
@@ -428,10 +434,26 @@ npm test
 
 ---
 
-## Demo Data & Verification Scripts
+## Automation Scripts (`scripts/`)
 
-- **`scripts/seed_demo_data.ps1` / `scripts/seed_demo_data.py`**: Seeds demo artisan and buyer accounts along with sample artisan products against a running backend (`http://localhost:8080` by default).
-- **`scripts/batch7_e2e_verification.ps1`**: PowerShell end-to-end verification script covering artisan, buyer, multi-artisan order isolation, error recovery, and RBAC regression checks against live PostgreSQL, Spring Boot, and FastAPI instances.
+All scripts are Windows PowerShell compatible and avoid destructive operations (never delete Docker volumes or database data):
+
+| Script | Purpose |
+|---|---|
+| `.\scripts\dev-start.ps1` | Validates `docker-compose.yml` and starts `postgres`, `ai-service`, and `backend` via Docker Compose |
+| `.\scripts\dev-stop.ps1` | Safely runs `docker compose down` without removing persistent volumes |
+| `.\scripts\dev-logs.ps1 [-Service backend\|ai-service\|postgres] [-Follow]` | Displays or streams container logs |
+| `.\scripts\check-health.ps1` | Checks PostgreSQL (`:5432`), AI service (`/health`), Backend (`/api/health`, `/api/health/db`), and optional `psql` check when `PGPASSWORD` is set |
+| `.\scripts\validate-all.ps1` | Runs Docker Compose config check, Backend Maven tests, Mobile `typecheck` + Jest, and AI Service Pytest (with permitted CPython fallback) |
+| `.\scripts\seed_demo_data.ps1` / `seed_demo_data.py` | Seeds demo artisan and buyer accounts along with sample artisan products against a running backend (`http://localhost:8080` by default) |
+| `.\scripts\batch7_e2e_verification.ps1` | End-to-end verification script covering artisan, buyer, multi-artisan order isolation, error recovery, and RBAC regression checks against live PostgreSQL, Spring Boot, and FastAPI instances |
+
+## Troubleshooting
+
+- **PostgreSQL password authentication failure / missing database:** Ensure the PostgreSQL service is running, verify the `artisanmarket` database exists (`CREATE DATABASE artisanmarket;`), and export `DB_PASSWORD` (and `DB_URL`/`DB_USERNAME` if non-default) before running Spring Boot locally. Do not hardcode personal passwords into `application.yml`.
+- **Mobile app cannot reach backend on a physical Android phone:** `http://10.0.2.2:8080` only works inside the Android Emulator. For a physical phone on the same Wi-Fi network, set `EXPO_PUBLIC_API_BASE_URL=http://<YOUR_LAN_IP>:8080` in `mobile/.env` (ignored by Git) and restart Expo. Allow port `8080` through your firewall if needed.
+- **Windows Application Control blocks `ai-service/.venv/Scripts/python.exe`:** Run tests via `.\scripts\validate-all.ps1`, which automatically falls back to a permitted CPython 3.11 interpreter (e.g., `uv`-managed `cpython-3.11`) with `PYTHONPATH` set to `ai-service;ai-service\.venv\Lib\site-packages`.
+- **Docker Compose fails to connect to Docker Engine:** Start Docker Desktop first, then re-run `.\scripts\dev-start.ps1`.
 
 ---
 
@@ -448,7 +470,9 @@ npm test
 
 ---
 
-## Known Limitations
+## Known Limitations & Current Status
+
+**Current status:** Backend (`103` Maven tests), Mobile (`typecheck` + `115` Jest tests), AI service (`15` Pytest tests via CPython 3.11), and Docker Compose config validation all pass. Live PostgreSQL/Flyway, live uvicorn startup (beyond unit/TestClient tests), and full Docker Compose container runtime require local database credentials (`DB_PASSWORD`), model warm-up time, and a running Docker Desktop engine respectively.
 
 - **Prototype scope**: Payments are simulated (`SIMULATED_PAID` / `COD`) with no real payment gateway integration.
 - **Synchronous AI processing**: Image enhancement and Whisper voice transcription run synchronously over HTTP; large files or cold model loads can take tens of seconds.
@@ -456,5 +480,6 @@ npm test
 - **Pricing model**: Dynamic pricing uses deterministic craft/material/category rules rather than a trained ML market model.
 - **Media storage**: Product images are stored on the local filesystem (`/media`) rather than cloud object storage (S3/GCS).
 - **Cleartext HTTP in dev**: `mobile/app.json` enables `usesCleartextTraffic: true` on Android for local development against `http://` backends; configure HTTPS before any production deployment.
-- **Docker backend healthcheck**: `docker-compose.yml` probes `/media/healthcheck-probe`; verify healthcheck endpoint behavior when running in containers.
-- **No screenshots checked in**: UI screenshots/demo videos are not currently stored in the repository.
+- **Docker backend healthcheck:** Configured to probe `GET /api/health` (fixed from the previous `/media/healthcheck-probe` placeholder).
+- **AI category mapping:** `ai-service` supports a 6th category (`painting`) in its rule-based catalog generator/pricing tables, while Flyway currently seeds 5 database categories (`textiles`, `pottery`, `woodwork`, `metalcraft`, `jewelry`). Publishing a product with category `painting` is currently rejected with HTTP 400 until a future migration adds it.
+- **No screenshots checked in:** UI screenshots/demo videos are not currently stored in the repository.

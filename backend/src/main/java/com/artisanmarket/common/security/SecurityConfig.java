@@ -76,6 +76,7 @@ public class SecurityConfig {
                         })
                 )
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/api/health", "/api/health/**", "/health", "/health/**").permitAll()
                         .requestMatchers("/api/auth/register", "/auth/register").permitAll()
                         .requestMatchers("/api/auth/login", "/auth/login").permitAll()
                         .requestMatchers("/media/**", "/api/media/**").permitAll()
