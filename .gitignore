@@ -1,0 +1,95 @@
+# =================================================================
+# Artisan Marketplace AI - Git Ignore Rules
+# =================================================================
+
+# Node / Expo / React Native
+node_modules/
+.expo/
+.expo-validation/
+dist/
+web-build/
+expo-env.d.ts
+.kotlin/
+.metro-health-check*
+*.orig.*
+*.tsbuildinfo
+
+# Mobile Signing Credentials & Native Builds
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+*.apk
+*.aab
+*.ipa
+android/
+ios/
+
+# Python / FastAPI
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+ai-service/.venv/
+.pytest_cache/
+ai-service/.pytest_cache/
+.coverage
+htmlcov/
+
+# Java / Maven
+target/
+backend/target/
+*.class
+*.jar
+*.war
+*.nar
+*.ear
+*.zip
+*.tar.gz
+*.rar
+hs_err_pid*
+
+# Database & Runtime Uploads
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.bak
+media/
+backend/media/
+pgdata/
+
+# Environment and Secrets
+.env
+.env.*
+!.env.example
+
+# IDE, Editor & Local Tooling
+.idea/
+.vscode/
+.claude/
+.classpath
+.project
+.settings/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Local Scratch & Debug Artifacts
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+scratch_metro.txt
+expo_connect.html
+expo_qr_code.png
+backend/scratch/
